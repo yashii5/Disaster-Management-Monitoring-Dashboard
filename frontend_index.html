@@ -1,0 +1,46 @@
+
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8"/>
+  <title>TMDM Demo Map</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <style> #map { height: 90vh; } .info { padding: 6px 8px; background: white; }</style>
+</head>
+<body>
+<h3 style="text-align:center">TMDM Demo Map (Synthetic Zones)</h3>
+<div id="map"></div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+  const map = L.map('map').setView([20.0, 78.0], 5);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom: 19}).addTo(map);
+  // create few synthetic zones
+  const zones = [
+    {id:1, name:'Zone A', lat:28.6, lon:77.2},
+    {id:2, name:'Zone B', lat:26.9, lon:75.8},
+    {id:3, name:'Zone C', lat:30.9, lon:78.2},
+    {id:4, name:'Zone D', lat:19.1, lon:72.9}
+  ];
+  zones.forEach(z=>{
+    const marker = L.circleMarker([z.lat, z.lon], {radius:10}).addTo(map);
+    marker.bindPopup('Loading...');
+    marker.on('click', async ()=>{
+      // generate random synthetic payload and call API
+      const static = Array.from({length:16}, ()=>Math.random()*2-1);
+      const weather = Array.from({length:6}, ()=>Array.from({length:8}, ()=>Math.random()*2-1));
+      // spike rain for zone A to demo
+      if(z.id===1) weather[5][0] = 3.0;
+      const supply = Array.from({length:10}, ()=>20 + Math.random()*40);
+      const res = await fetch('/predict', {
+        method:'POST', headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({static, weather, supply})
+      });
+      const j = await res.json();
+      marker.setPopupContent('<div><b>'+z.name+'</b><br/>Prob:'+j.prob.toFixed(2)+'<br/>Supply:'+j.supply_score.toFixed(2)+'<br/>Alloc:'+j.alloc_scores.map(x=>x.toFixed(2)).join(', ')+'</div>');
+      marker.openPopup();
+    });
+  });
+</script>
+</body>
+</html>
